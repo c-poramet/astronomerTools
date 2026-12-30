@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SKY / LAB · Test Bench</title>
+  <style>
+    :root { color-scheme: dark; font: 14px/1.45 ui-monospace, monospace; background: #191d20; color: #d7dddf; }
+    body { margin: 0; padding: 18px; }
+    h1 { font-size: 18px; }
+    #results { padding: 0; list-style: none; }
+    li { padding: 6px; border-bottom: 1px solid #465056; }
+    .pass { color: #88c995; }
+    .fail { color: #ef7373; }
+    iframe { display: block; position: fixed; left: -10000px; top: 0; border: 0; }
+    #summary { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>SKY / LAB · SOURCE-BACKED TESTS</h1>
+  <p>These are deterministic fixture checks, not a full ephemeris validation. Values are transcribed from:
+    <a href="https://ssd.jpl.nasa.gov/api/horizons.api?format=text&amp;COMMAND=10&amp;OBJ_DATA=NO&amp;MAKE_EPHEM=YES&amp;EPHEM_TYPE=OBSERVER&amp;CENTER=500%40399&amp;START_TIME=2024-06-21&amp;STOP_TIME=2024-06-22&amp;STEP_SIZE=1d&amp;QUANTITIES=%271%2C9%27">JPL Horizons geocentric Sun ephemeris</a>,
+    the same <a href="https://ssd.jpl.nasa.gov/api/horizons.api?format=text&amp;COMMAND=301&amp;OBJ_DATA=NO&amp;MAKE_EPHEM=YES&amp;EPHEM_TYPE=OBSERVER&amp;CENTER=500%40399&amp;START_TIME=2024-06-21&amp;STOP_TIME=2024-06-22&amp;STEP_SIZE=1d&amp;QUANTITIES=%271%2C9%27">Moon</a> and
+    <a href="https://ssd.jpl.nasa.gov/api/horizons.api?format=text&amp;COMMAND=499&amp;OBJ_DATA=NO&amp;MAKE_EPHEM=YES&amp;EPHEM_TYPE=OBSERVER&amp;CENTER=500%40399&amp;START_TIME=2024-06-21&amp;STOP_TIME=2024-06-22&amp;STEP_SIZE=1d&amp;QUANTITIES=%271%2C9%27">Mars</a> requests,
+    the <a href="https://aa.usno.navy.mil/calculated/rstt/oneday?date=2024-06-21&amp;lat=40.7128&amp;lon=-74.0060&amp;label=New+York&amp;tz=4.00&amp;tz_sign=-1&amp;tz_label=false&amp;dst=false&amp;submit=Get+Data">USNO one-day Sun/Moon table</a>, and USNO
+    <a href="https://aa.usno.navy.mil/calculated/rstt/year?ID=AA&amp;year=2024&amp;task=2&amp;lat=40.7128&amp;lon=-74.006&amp;label=New+York&amp;tz=4&amp;tz_sign=-1&amp;submit=Get+Data">civil</a>,
+    <a href="https://aa.usno.navy.mil/calculated/rstt/year?ID=AA&amp;year=2024&amp;task=3&amp;lat=40.7128&amp;lon=-74.006&amp;label=New+York&amp;tz=4&amp;tz_sign=-1&amp;submit=Get+Data">nautical</a> and
+    <a href="https://aa.usno.navy.mil/calculated/rstt/year?ID=AA&amp;year=2024&amp;task=4&amp;lat=40.7128&amp;lon=-74.006&amp;label=New+York&amp;tz=4&amp;tz_sign=-1&amp;submit=Get+Data">astronomical twilight</a> tables.</p>
+  <p id="summary">Waiting for the local app and catalogs…</p>
+  <ol id="results"></ol>
+  <iframe id="app-frame" title="App test frame" src="./index.html?test=1&amp;v=1.0.1b"></iframe>
+  <script src="./vendor/astronomy.browser.min.js"></script>
+  <script type="module" src="./tests.js?v=1.0.1"></script>
+</body>
+</html>

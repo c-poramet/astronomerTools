@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191d20">
+  <meta name="description" content="A self-contained night-sky observing instrument and astronomy learning lab.">
+  <title>Night Sky Instrument</title>
+  <link rel="stylesheet" href="styles.css?v=1.0.1">
+  <script defer src="vendor/astronomy.browser.min.js"></script>
+</head>
+<body>
+  <header id="statusbar" aria-label="Observing status">
+    <div class="brand"><span class="lamp green" aria-label="Local calculations">●</span> SKY / LAB <span class="version">v1.0.1</span></div>
+    <div class="status-readings">
+      <span data-tip="UTC" data-what="Universal Time Coordinated" data-astro="The civil time standard used as the reference for astronomical dates." data-cmd="time live"><b>UTC</b> <output id="utc">--:--:--</output></span>
+      <span data-tip="Local time" data-what="Observer local time" data-astro="Local clock time at this observing location." data-cmd="time now"><b>LOCAL</b> <output id="local-time">--:--</output></span>
+      <span data-tip="Observer coordinates" data-what="Latitude and longitude" data-astro="Latitude sets the celestial pole's altitude; longitude shifts local sidereal time." data-cmd="panel place"><b>LOC</b> <output id="coords">--</output></span>
+      <span data-tip="Local sidereal time" data-what="Local sidereal time" data-astro="The hour angle of the vernal equinox; it tracks Earth's rotation relative to the stars." data-cmd="explain sidereal time"><b>LST</b> <output id="lst">--</output></span>
+      <span data-tip="Sun altitude" data-what="Sun altitude" data-astro="Angular height of the Sun above the astronomical horizon." data-cmd="target Sun"><b>SUN</b> <output id="sun-alt">--</output></span>
+      <span data-tip="Lunar phase" data-what="Moon phase" data-astro="Illuminated fraction and elongation of the Moon from the Sun." data-cmd="target Moon"><b>MOON</b> <output id="moon-phase">--</output></span>
+      <span data-tip="Simulation rate" data-what="Time simulation rate" data-astro="How quickly simulated time advances relative to the wall clock." data-cmd="rate 1"><b>RATE</b> <output id="rate-readout">1×</output></span>
+    </div>
+    <div class="status-actions">
+      <span id="mode-label" class="mode-live">LIVE</span>
+      <button id="night-toggle" class="small-button" data-control data-what="Night vision" data-astro="A red-on-black palette helps preserve dark adaptation; labels still identify categories." data-cmd="night toggle" data-command="night toggle" title="Night vision. Shift-hover: astronomy. Alt-hover: command.">NV</button>
+      <button class="small-button" data-control data-what="Update application" data-astro="Checks the local service worker for a newer cached copy." data-cmd="update" data-command="update" title="Check for an offline app update.">UPDATE</button>
+      <button class="small-button" data-control data-what="Shortcut map" data-astro="Keyboard shortcuts act only when focus is outside editable controls." data-cmd="panel help" data-command="panel help" title="Open shortcut map.">KEYS</button>
+    </div>
+  </header>
+
+  <main id="instrument">
+    <aside id="left-rail" class="rail" aria-label="Time, place, layers and filters">
+      <section class="module" id="place-panel" data-panel="place" data-tool-panel="place">
+        <h2>TIME &amp; PLACE <span class="drag-handle" draggable="true" aria-label="Drag to reorder panel">⠿</span></h2>
+        <label class="field">SITE
+          <select id="city" data-control data-what="Observing site" data-astro="Select a site with a known latitude, longitude and IANA time zone." data-cmd="place city {value}" title="Choose an observing site. Shift-hover: astronomy. Alt-hover: command.">
+            <option value="bangkok">Bangkok · Thailand</option><option value="newyork">New York · USA</option><option value="london">London · UK</option><option value="oslo">Oslo · Norway</option><option value="quito">Quito · Ecuador</option><option value="sydney">Sydney · Australia</option><option value="tokyo">Tokyo · Japan</option><option value="capetown">Cape Town · South Africa</option><option value="maunakea">Mauna Kea · Hawaiʻi</option><option value="custom">Custom coordinates</option>
+          </select>
+        </label>
+        <div class="field-row">
+          <label class="field">LAT ° <input id="latitude" data-control data-what="Latitude" data-astro="Geodetic latitude, north positive, from −90° to +90°." data-cmd="place lat {value}" type="number" step="0.0001" min="-90" max="90" value="13.7563" title="Observer latitude in degrees. Shift-hover: astronomy. Alt-hover: command."></label>
+          <label class="field">LON ° <input id="longitude" data-control data-what="Longitude" data-astro="East longitude positive, from −180° to +180°." data-cmd="place lon {value}" type="number" step="0.0001" min="-180" max="180" value="100.5018" title="Observer longitude in degrees. Shift-hover: astronomy. Alt-hover: command."></label>
+        </div>
+        <div class="field-row">
+          <label class="field">CUSTOM UTC OFFSET h <input id="utc-offset" data-control data-what="Custom UTC offset" data-astro="Fixed offset applied to raw coordinates; use a fractional value for quarter-hour offsets." data-cmd="place offset {value}" type="number" step="0.25" min="-12" max="14" value="7" title="UTC offset for raw coordinates. Shift-hover: astronomy. Alt-hover: command."></label>
+          <button class="control-button" data-control data-what="Use device location" data-astro="Use browser-provided coordinates. The location is kept locally and is not transmitted." data-cmd="place device" data-command="place device" title="Use this device's location. Shift-hover: astronomy. Alt-hover: command.">DEVICE</button>
+        </div>
+        <div class="field-row">
+          <label class="field">DATE / TIME <input id="sim-time" data-control data-what="Displayed date and time" data-astro="The instant used to compute the plotted sky; interpreted in the selected site's IANA time zone." data-cmd="time set {value}" type="datetime-local" title="Set the sky's local date and time. Shift-hover: astronomy. Alt-hover: command."></label>
+          <button id="live-button" class="control-button" data-control data-what="Live clock" data-astro="Return to the real clock and advance the sky with elapsed wall time." data-cmd="time live" data-command="time live" title="Follow the real clock. Shift-hover: astronomy. Alt-hover: command.">LIVE</button>
+        </div>
+        <div class="field-row">
+          <label class="field">RATE <select id="sim-rate" data-control data-what="Simulation rate" data-astro="Positive rate advances simulated time; zero pauses it." data-cmd="rate {value}" title="Set simulation speed. Shift-hover: astronomy. Alt-hover: command."><option value="0">PAUSE</option><option value="1" selected>1×</option><option value="60">60×</option><option value="600">600×</option><option value="3600">3600×</option><option value="86400">1 d/s</option></select></label>
+          <label class="field">REFRACTION <select id="refraction" data-control data-what="Atmospheric refraction" data-astro="Approximate bending of light by Earth's atmosphere; strongest near the horizon." data-cmd="refraction {value}" title="Apply atmospheric refraction. Shift-hover: astronomy. Alt-hover: command."><option value="off">OFF</option><option value="normal">ON</option></select></label>
+        </div>
+      </section>
+
+      <section class="module" id="layers-panel" data-panel="layers" data-tool-panel="layers">
+        <h2>LAYERS &amp; FILTERS <span class="drag-handle" draggable="true" aria-label="Drag to reorder panel">⠿</span></h2>
+        <div class="check-grid" id="layers-list">
+          <label><input type="checkbox" checked data-control data-what="Horizon line" data-astro="The local horizontal plane; its altitude is 0°." data-cmd="layer horizon {checked}" data-layer="horizon" title="Show the horizon line. Shift-hover: astronomy. Alt-hover: command."> Horizon</label>
+          <label><input type="checkbox" data-control data-what="Alt-azimuth grid" data-astro="Local altitude and azimuth coordinate grid." data-cmd="layer altaz {checked}" data-layer="altaz" title="Show altitude and azimuth grid. Shift-hover: astronomy. Alt-hover: command."> Alt-az</label>
+          <label><input type="checkbox" data-control data-what="Equatorial grid" data-astro="Right ascension and declination grid, referred to the celestial equator." data-cmd="layer eqgrid {checked}" data-layer="eqgrid" title="Show equatorial grid. Shift-hover: astronomy. Alt-hover: command."> Equatorial</label>
+          <label><input type="checkbox" data-control data-what="Celestial equator" data-astro="Projection of Earth's equator onto the celestial sphere." data-cmd="layer equator {checked}" data-layer="equator" title="Show celestial equator. Shift-hover: astronomy. Alt-hover: command."> Equator</label>
+          <label><input type="checkbox" data-control data-what="Ecliptic" data-astro="The Sun's apparent annual path, projected on the celestial sphere." data-cmd="layer ecliptic {checked}" data-layer="ecliptic" title="Show the ecliptic. Shift-hover: astronomy. Alt-hover: command."> Ecliptic</label>
+          <label><input type="checkbox" data-control data-what="Local meridian" data-astro="Great circle through the north and south points and the zenith." data-cmd="layer meridian {checked}" data-layer="meridian" title="Show local meridian. Shift-hover: astronomy. Alt-hover: command."> Meridian</label>
+          <label><input type="checkbox" data-control data-what="Celestial poles" data-astro="The north and south directions of Earth's rotation axis." data-cmd="layer poles {checked}" data-layer="poles" title="Mark celestial poles. Shift-hover: astronomy. Alt-hover: command."> Poles</label>
+          <label><input type="checkbox" checked data-control data-what="Constellation figures" data-astro="Traditional line patterns between selected catalog stars; boundaries are not implied." data-cmd="layer constellations {checked}" data-layer="constellations" title="Show constellation figures. Shift-hover: astronomy. Alt-hover: command."> Figures</label>
+          <label><input type="checkbox" data-control data-what="Milky Way guide" data-astro="A broad schematic band along the galactic plane, not a photometric sky model." data-cmd="layer milkyway {checked}" data-layer="milkyway" title="Show schematic Milky Way band. Shift-hover: astronomy. Alt-hover: command."> Milky Way</label>
+          <label><input type="checkbox" checked data-control data-what="Object labels" data-astro="Labels identify catalog names and object categories." data-cmd="layer labels {checked}" data-layer="labels" title="Show object labels. Shift-hover: astronomy. Alt-hover: command."> Labels</label>
+        </div>
+        <label class="field">STAR LIMIT <span class="value-unit"><output id="mag-label">6.5</output> mag</span><input id="magnitude" data-control data-what="Limiting magnitude" data-astro="Higher magnitude numbers are fainter. Bortle darkness reduces the draw limit." data-cmd="filter magnitude {value}" type="range" min="0" max="6.5" step="0.1" value="6.5" title="Set faintest plotted star. Shift-hover: astronomy. Alt-hover: command."></label>
+        <div class="field-row">
+          <label class="field">OBJECT <select id="object-filter" data-control data-what="Object type filter" data-astro="Choose which stars, planets, deep-sky objects or solar-system objects to draw." data-cmd="filter type {value}" title="Filter by object type. Shift-hover: astronomy. Alt-hover: command."><option value="all">ALL TYPES</option><option value="star">STARS</option><option value="planet">PLANETS</option><option value="messier">MESSIER</option></select></label>
+          <label class="field">CONST. <select id="const-filter" data-control data-what="Constellation filter" data-astro="Restrict plotted catalog objects to a three-letter constellation code." data-cmd="filter constellation {value}" title="Filter by constellation. Shift-hover: astronomy. Alt-hover: command."><option value="all">ALL</option></select></label>
+        </div>
+        <label class="inline-check"><input id="above-only" type="checkbox" data-control data-what="Above-horizon filter" data-astro="Hide objects below the local apparent horizon." data-cmd="filter above {checked}" title="Only show objects above the horizon. Shift-hover: astronomy. Alt-hover: command."> ABOVE HORIZON ONLY</label>
+      </section>
+    </aside>
+
+    <section id="sky-area" aria-label="Interactive sky">
+      <div class="sky-head">
+        <span class="sky-title">SKY / LOCAL HORIZON <span id="sky-site">BANGKOK</span></span>
+        <div class="sky-controls">
+          <label>AZ <input id="view-az" data-control data-what="View azimuth" data-astro="Compass bearing of the sky-center direction, clockwise from north." data-cmd="view az {value}" type="number" min="0" max="359" value="180" title="View direction azimuth. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
+          <label>ALT <input id="view-alt" data-control data-what="View altitude" data-astro="Angular elevation of the sky-center direction above the horizon." data-cmd="view alt {value}" type="number" min="-10" max="90" value="45" title="View direction altitude. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
+          <label>FOV <input id="fov" data-control data-what="Field of view" data-astro="Angular width of the current sky view." data-cmd="view fov {value}" type="number" min="5" max="180" value="100" title="Field of view in degrees. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
+          <button class="control-button" data-control data-what="Binocular field circle" data-astro="Overlay a 7° reference circle for typical hand-held binoculars." data-cmd="circle binocular" data-command="circle binocular" title="Toggle binocular field circle. Shift-hover: astronomy. Alt-hover: command.">BINOC</button>
+          <button class="control-button" data-control data-what="Eyepiece field circle" data-astro="Overlay a 1° reference circle for a telescope eyepiece." data-cmd="circle eyepiece" data-command="circle eyepiece" title="Toggle eyepiece field circle. Shift-hover: astronomy. Alt-hover: command.">EYE</button>
+          <button class="control-button" data-control data-what="Split sky" data-astro="Compare this observing state against a second site or time." data-cmd="split toggle" data-command="split toggle" title="Toggle split-sky comparison. Shift-hover: astronomy. Alt-hover: command.">SPLIT</button>
+          <button class="control-button" data-control data-what="Link split controls" data-astro="When enabled, sky direction and field-of-view changes are applied to both comparison skies." data-cmd="split link" data-command="split link" title="Link comparison sky controls. Shift-hover: astronomy. Alt-hover: command.">LINK</button>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="sky" data-control data-what="Interactive local sky chart" data-astro="Stars are J2000 positions precessed to date; Solar System bodies and horizon coordinates are computed locally." data-cmd="view az 180" aria-label="Sky chart; tap or click an object to inspect it"></canvas>
+        <div id="canvas-tooltip" role="status" hidden></div>
+        <div id="split-wrap" hidden>
+          <div class="split-sky"><canvas id="sky-b" aria-label="Comparison sky"></canvas><div class="split-caption">COMPARISON SKY B</div></div>
+          <div id="split-diff" class="split-diff"></div>
+        </div>
+      </div>
+      <div class="sky-foot">
+        <span><i class="swatch white"></i> STAR <i class="swatch magenta"></i> PLANET <i class="swatch amber"></i> SUN / ECLIPTIC <i class="swatch cyan"></i> EQUATOR <i class="swatch green"></i> HORIZON</span>
+        <span id="selection-readout" data-tip="Selected object readout" data-what="Selected object altitude and azimuth" data-astro="Local horizontal coordinates at the displayed date, time and location." data-cmd="target Vega">SELECT AN OBJECT · CLICK OR TAP</span>
+        <button id="inspect-toggle" class="control-button" data-control data-what="Inspect mode" data-astro="Tap sky objects to identify them; Shift shows the astronomy and Alt shows the matching command." data-cmd="inspect toggle" data-command="inspect toggle" title="Toggle sky inspect mode. Shift-hover: astronomy. Alt-hover: command.">INSPECT ?</button>
+      </div>
+    </section>
+
+    <aside id="right-rail" class="rail" aria-label="Tools">
+      <nav id="panel-tabs" aria-label="Tool panels">
+        <button data-panel-button="place" data-control data-what="Time and place panel" data-astro="Set observing coordinates, local date and simulation clock." data-cmd="panel place" data-command="panel place" title="Open Time & Place. Shift-hover: astronomy. Alt-hover: command.">TIME</button>
+        <button data-panel-button="layers" data-control data-what="Layers and filters panel" data-astro="Choose sky overlays, magnitude limits and catalog filters." data-cmd="panel layers" data-command="panel layers" title="Open Layers & Filters. Shift-hover: astronomy. Alt-hover: command.">LAYERS</button>
+        <button data-panel-button="planets" data-control data-what="Planets panel" data-astro="Planet and Moon positions and observing circumstances." data-cmd="panel planets" data-command="panel planets" class="active" title="Open Planets & Moon. Shift-hover: astronomy. Alt-hover: command.">BODY</button>
+        <button data-panel-button="observe" data-control data-what="Observe panel" data-astro="Rise and set, target list, observation log and visibility ranking." data-cmd="panel observe" data-command="panel observe" title="Open observing tools. Shift-hover: astronomy. Alt-hover: command.">OBS</button>
+        <button data-panel-button="learn" data-control data-what="Learn panel" data-astro="Guided lessons, self-checks and progress tracking." data-cmd="panel learn" data-command="panel learn" title="Open lessons. Shift-hover: astronomy. Alt-hover: command.">LEARN</button>
+        <button data-panel-button="charts" data-control data-what="Charts panel" data-astro="Time-series plots derived locally from the selected site and date." data-cmd="panel charts" data-command="panel charts" title="Open charts. Shift-hover: astronomy. Alt-hover: command.">PLOTS</button>
+        <button data-panel-button="console" data-control data-what="Console panel" data-astro="Command dispatcher for the GUI, scripts, time and observing state." data-cmd="panel console" data-command="panel console" title="Open command console. Shift-hover: astronomy. Alt-hover: command.">CMD</button>
+        <button data-panel-button="help" data-control data-what="Help panel" data-astro="Definitions, shortcuts, limitations and offline status." data-cmd="panel help" data-command="panel help" title="Open help. Shift-hover: astronomy. Alt-hover: command.">HELP</button>
+      </nav>
+
+      <section class="tool-panel active" id="panel-planets" data-tool-panel="planets">
+        <h2>PLANETS &amp; MOON</h2>
+        <div id="body-table" class="body-table"></div>
+        <div class="readout-grid">
+          <span>PHASE</span><output id="phase-detail">--</output>
+          <span>MOON ALT</span><output id="moon-altitude">--</output>
+          <span>MOON ↔ TARGET</span><output id="moon-separation">--</output>
+          <span>NIGHT DARK</span><output id="dark-window">--</output>
+        </div>
+        <h3>SKY CONDITIONS</h3>
+        <div class="field-row">
+          <label class="field">BORTLE <select id="bortle" data-control data-what="Bortle sky class" data-astro="A qualitative 1–9 scale of night-sky darkness; used here to lower the visible-star cutoff." data-cmd="observe bortle {value}" title="Set approximate light pollution. Shift-hover: astronomy. Alt-hover: command."><option value="1">1 · EXCELLENT</option><option value="2">2 · DARK</option><option value="3">3 · RURAL</option><option value="4">4 · TRANSITION</option><option value="5" selected>5 · SUBURBAN</option><option value="6">6 · BRIGHT SUBURB</option><option value="7">7 · CITY</option><option value="8">8 · CITY CORE</option><option value="9">9 · INNER CITY</option></select></label>
+          <label class="field">OPTICS <select id="optics" data-control data-what="Observing equipment" data-astro="Visibility ranking adjusts the limiting magnitude for naked-eye, binocular or telescope use." data-cmd="observe optics {value}" title="Choose observing equipment. Shift-hover: astronomy. Alt-hover: command."><option value="eye">NAKED EYE</option><option value="binocular">BINOCULAR</option><option value="telescope">TELESCOPE</option></select></label>
+        </div>
+        <div id="rise-set" class="readout-grid compact"></div>
+      </section>
+
+      <section class="tool-panel" id="panel-observe" data-tool-panel="observe" hidden>
+        <h2>OBSERVING PLAN</h2>
+        <div class="field-row">
+          <label class="field">TARGET <input id="target-input" data-control data-what="Observing target" data-astro="Select a catalog object by name to calculate its current altitude and Moon separation." data-cmd="target {value}" placeholder="Vega, M31, Jupiter" title="Set the current target. Shift-hover: astronomy. Alt-hover: command."></label>
+          <button id="add-target" class="control-button" data-control data-what="Add target" data-astro="Save the current target in the local observing list." data-cmd="target add" data-command="target add" title="Add selected target to list. Shift-hover: astronomy. Alt-hover: command.">+ TARGET</button>
+        </div>
+        <div class="section-label">VISIBLE TONIGHT · RANKED LOCAL ESTIMATE</div>
+        <div id="visible-list" class="scroll-region"></div>
+        <div class="section-label">TARGET LIST</div>
+        <div id="target-list" class="target-list"></div>
+        <div class="field-row">
+          <label class="field grow">LOG NOTE <input id="log-note" data-control data-what="Observation note" data-astro="Free text saved with the current UTC time and target in local storage." data-cmd="log add {value}" placeholder="Seeing, transparency, notes…" title="Note saved with your observation. Shift-hover: astronomy. Alt-hover: command."></label>
+          <button id="add-log" class="control-button" data-control data-what="Save observation log entry" data-astro="Record selected target, date, location and note on this device." data-cmd="log add" data-command="log add" title="Save observation log. Shift-hover: astronomy. Alt-hover: command.">LOG</button>
+        </div>
+        <div class="field-row">
+          <button class="control-button" data-control data-what="Export observations" data-astro="Download local observing log entries as CSV." data-cmd="log export" data-command="log export" title="Export log to CSV. Shift-hover: astronomy. Alt-hover: command.">EXPORT CSV</button>
+          <button class="control-button" data-control data-what="Import observations" data-astro="Load a local CSV log or JSON script bundle." data-cmd="import" data-command="import" title="Import logs or scripts. Shift-hover: astronomy. Alt-hover: command.">IMPORT</button>
+          <button class="control-button" data-control data-what="Export app state" data-astro="Copy this complete view into a shareable versioned URL hash." data-cmd="share" data-command="share" title="Create shareable state URL. Shift-hover: astronomy. Alt-hover: command.">SHARE</button>
+          <button class="control-button" data-control data-what="Import or export scripts" data-astro="Save or restore named command scripts as a JSON file." data-cmd="scripts export" data-command="scripts export" title="Export saved scripts. Shift-hover: astronomy. Alt-hover: command.">SCRIPTS</button>
+          <input id="import-file" type="file" accept=".json,.csv" hidden data-control data-what="Import scripts or log" data-astro="Load a JSON script bundle or CSV observations file from disk." data-cmd="import" title="Choose a local scripts or log file. Shift-hover: astronomy. Alt-hover: command.">
+        </div>
+        <div class="section-label">SPLIT COMPARISON</div>
+        <div class="field-row">
+          <label class="field">SITE B <select id="compare-site" data-control data-what="Comparison site" data-astro="Select the second location for a split-sky comparison." data-cmd="split compare {value} {mode}" title="Choose comparison site. Shift-hover: astronomy. Alt-hover: command."><option value="oslo">OSLO</option><option value="bangkok">BANGKOK</option><option value="newyork">NEW YORK</option><option value="london">LONDON</option><option value="quito">QUITO</option><option value="sydney">SYDNEY</option><option value="tokyo">TOKYO</option><option value="capetown">CAPE TOWN</option><option value="maunakea">MAUNA KEA</option></select></label>
+          <label class="field">COMPARE <select id="compare-mode" data-control data-what="Split comparison time rule" data-astro="Compare at the same instant, or match each site's local clock time." data-cmd="split compare {site} {value}" title="Choose instant or same-local-clock comparison. Shift-hover: astronomy. Alt-hover: command."><option value="instant">SAME INSTANT</option><option value="clock">SAME LOCAL CLOCK</option></select></label>
+          <button class="control-button" data-control data-what="Apply split comparison" data-astro="Show a second sky at the chosen site and time rule." data-cmd="split compare {site} {mode}" data-command="split compare" title="Apply split comparison. Shift-hover: astronomy. Alt-hover: command.">COMPARE</button>
+        </div>
+        <div class="section-label">TRAILS / ANIMATIONS</div>
+        <div class="field-row">
+          <label class="field">OBJECT <select id="trail-object" data-control data-what="Trail object" data-astro="Choose a star, planet, Sun or Moon to trace over a time interval." data-cmd="trail object {value}" title="Choose object to trace. Shift-hover: astronomy. Alt-hover: command."><option>Sun</option><option>Moon</option><option>Mercury</option><option>Venus</option><option>Mars</option><option>Jupiter</option><option>Saturn</option><option>Vega</option></select></label>
+          <label class="field">STEP <select id="trail-step" data-control data-what="Trail step" data-astro="Sampling interval for displayed trail positions." data-cmd="trail step {value}" title="Trail sampling interval. Shift-hover: astronomy. Alt-hover: command."><option value="1">1 h</option><option value="6">6 h</option><option value="24" selected>1 d</option><option value="168">7 d</option></select></label>
+          <button class="control-button" data-control data-what="Draw trail" data-astro="Compute and draw local positions of the selected object across the chosen interval." data-cmd="trail draw" data-command="trail draw" title="Draw object trail. Shift-hover: astronomy. Alt-hover: command.">DRAW TRAIL</button>
+        </div>
+        <div class="field-row">
+          <label class="field">START <input id="trail-start" type="datetime-local" data-control data-what="Trail start time" data-astro="Local start of the selected object's plotted trail." data-cmd="trail start {value}" title="Set trail start. Shift-hover: astronomy. Alt-hover: command."></label>
+          <label class="field">END <input id="trail-end" type="datetime-local" data-control data-what="Trail end time" data-astro="Local end of the selected object's plotted trail." data-cmd="trail end {value}" title="Set trail end. Shift-hover: astronomy. Alt-hover: command."></label>
+        </div>
+        <div class="field-row">
+          <button class="control-button" data-control data-what="Diurnal motion preset" data-astro="Trace apparent star motion caused by Earth's rotation over one sidereal day." data-cmd="trail preset diurnal" data-command="trail preset diurnal" title="Run diurnal-motion trail. Shift-hover: astronomy. Alt-hover: command.">DIURNAL</button>
+          <button class="control-button" data-control data-what="Retrograde preset" data-astro="Trace a planet's apparent loop against the stars over a year." data-cmd="trail preset retrograde" data-command="trail preset retrograde" title="Show retrograde loop trail. Shift-hover: astronomy. Alt-hover: command.">RETROGRADE</button>
+          <button class="control-button" data-control data-what="Analemma preset" data-astro="Plot the Sun's position at the same clock time over one year." data-cmd="trail preset analemma" data-command="trail preset analemma" title="Show analemma trail. Shift-hover: astronomy. Alt-hover: command.">ANALEMMA</button>
+        </div>
+      </section>
+
+      <section class="tool-panel" id="panel-learn" data-tool-panel="learn" hidden>
+        <h2>LEARN ASTRONOMY <span id="lesson-progress">0 / 7</span></h2>
+        <label class="field">LESSON <select id="lesson-select" data-control data-what="Guided astronomy lesson" data-astro="Each lesson changes the sky, provides a short concept, an activity and a check." data-cmd="learn lesson {value}" title="Choose a guided lesson. Shift-hover: astronomy. Alt-hover: command."></select></label>
+        <article id="lesson-content"></article>
+        <button class="control-button wide" data-control data-what="Check lesson task" data-astro="Check the learner's response against the selected lesson's observable sky task." data-cmd="learn check" data-command="learn check" title="Check lesson response. Shift-hover: astronomy. Alt-hover: command.">CHECK MY ANSWER</button>
+        <div id="quiz-box">
+          <div class="section-label">QUICK CHECK</div>
+          <div id="quiz-question"></div>
+          <div id="quiz-answers"></div>
+          <output id="quiz-result"></output>
+        </div>
+        <button id="tutorial-button" class="control-button wide" data-control data-what="Replay interface tour" data-astro="Replay the first-run panel tour; the tutorial can also be skipped." data-cmd="tutorial replay" data-command="tutorial replay" title="Replay interface tour. Shift-hover: astronomy. Alt-hover: command.">REPLAY INTERFACE TOUR</button>
+      </section>
+
+      <section class="tool-panel" id="panel-charts" data-tool-panel="charts" hidden>
+        <h2>CHARTS / LOCAL EPHEMERIS</h2>
+        <label class="field">PLOT <select id="chart-type" data-control data-what="Chart type" data-astro="Choose the local time-series chart to draw." data-cmd="chart {value}" title="Select a chart. Shift-hover: astronomy. Alt-hover: command."><option value="altitude">ALTITUDE TONIGHT</option><option value="rise">RISE / SET TIMELINE</option><option value="moon">MOON CALENDAR</option><option value="planet">PLANET MAGNITUDE / DISTANCE</option><option value="daylength">DAY LENGTH</option></select></label>
+        <canvas id="chart-canvas" data-control data-what="Interactive astronomy chart" data-astro="Hover to read a sampled value; click a plotted time to set the sky clock." data-cmd="chart altitude" aria-label="Astronomy chart"></canvas>
+        <div id="chart-readout">Hover for values · click to jump to time</div>
+        <p class="small-note">Curves are computed on this device with Astronomy Engine. Chart uses the selected local date and site.</p>
+        <button class="control-button wide" data-control data-what="Export saved scripts" data-astro="Download named command macros in a JSON file." data-cmd="scripts export" data-command="scripts export" title="Export scripts. Shift-hover: astronomy. Alt-hover: command.">EXPORT SCRIPTS</button>
+      </section>
+
+      <section class="tool-panel" id="panel-console" data-tool-panel="console" hidden>
+        <h2>COMMAND CONSOLE <span>LOCAL PARSER · NO EVAL</span></h2>
+        <div id="console-output" role="log" aria-live="polite"></div>
+        <form id="console-form" autocomplete="off">
+          <label for="command-input">&gt;</label>
+          <input id="command-input" data-control data-what="Command entry" data-astro="Enter a documented command or script; commands and GUI actions share one dispatcher." data-cmd="help" aria-label="Command" placeholder="help · explain precession · time +1h" title="Command line. Shift-hover: astronomy. Alt-hover: command.">
+          <button type="button" class="control-button" data-control data-what="Run command" data-astro="Parse and run the command in the input field." data-cmd="help" data-command="console submit" title="Run entered command. Shift-hover: astronomy. Alt-hover: command.">RUN</button>
+        </form>
+        <div class="field-row">
+          <button class="control-button" data-control data-what="Command history" data-astro="Cycle through commands previously entered in this browser session." data-cmd="history" data-command="history" title="Show command history. Shift-hover: astronomy. Alt-hover: command.">HISTORY</button>
+          <button class="control-button" data-control data-what="Command help" data-astro="List syntax and examples supported by the dispatcher." data-cmd="help" data-command="help" title="Show command help. Shift-hover: astronomy. Alt-hover: command.">HELP</button>
+          <button class="control-button" data-control data-what="Stop running script" data-astro="Escape cancels waits, loops and time animations." data-cmd="stop" data-command="stop" title="Stop script. Shift-hover: astronomy. Alt-hover: command.">STOP / ESC</button>
+          <button class="control-button" data-control data-what="Save macro" data-astro="Save the most recently entered command as a named local macro." data-cmd="macro save" data-command="macro save" title="Save last command as macro. Shift-hover: astronomy. Alt-hover: command.">SAVE MACRO</button>
+        </div>
+        <label class="field">MACROS <select id="macro-select" data-control data-what="Saved command macro" data-astro="Choose a locally stored command macro to run." data-cmd="macro run {value}" title="Choose a saved macro. Shift-hover: astronomy. Alt-hover: command."><option value="">SELECT MACRO</option></select></label>
+        <div class="console-hint">try: <button data-control data-what="Help command example" data-astro="Lists supported command syntax." data-cmd="help" data-command="help" data-command-echo="help">help</button> · <button data-control data-what="Explain command example" data-astro="Defines sidereal time and its role in the sky." data-cmd="explain sidereal time" data-command="explain sidereal time" data-command-echo="explain sidereal time">explain sidereal time</button> · <button data-control data-what="Time animation example" data-astro="Animate five years of simulated time in one-day samples." data-cmd="animate time +5y step 1d" data-command="animate time +5y step 1d" data-command-echo="animate time +5y step 1d">animate time +5y step 1d</button></div>
+      </section>
+
+      <section class="tool-panel" id="panel-help" data-tool-panel="help" hidden>
+        <h2>HELP / FIELD GUIDE</h2>
+        <p>Hover: identify. <kbd>Shift</kbd>+hover: astronomy. <kbd>Alt</kbd>+hover: command. <kbd>?</kbd> toggles inspect mode. On touch, tap an object; hold the inspect switch to cycle details.</p>
+        <div class="shortcut-grid"><kbd>/</kbd><span>Focus command line</span><kbd>?</kbd><span>Inspect mode</span><kbd>1–6</kbd><span>Open tool panel</span><kbd>Space</kbd><span>Pause / resume time</span><kbd>← →</kbd><span>Step one hour</span><kbd>Esc</kbd><span>Stop script / leave input</span></div>
+        <p><b>Built for offline use:</b> the sky catalog, astronomy engine and interface are stored with this site. No API credentials, server or remote assets are used.</p>
+        <p><b>Not included:</b> satellites and weather need live external data and are intentionally absent. Light pollution is a visual approximation; the Milky Way band is schematic.</p>
+        <p><b>Coordinates:</b> cities use IANA time zones. Custom latitude/longitude uses the browser's local UTC offset. Choose a city or enter a fixed UTC offset for accurate civil-time rendering.</p>
+        <button id="update-help" class="control-button" data-control data-what="Check offline update" data-astro="Ask the service worker to check the bundled site cache for updates." data-cmd="update" data-command="update" title="Check for app update. Shift-hover: astronomy. Alt-hover: command.">CHECK UPDATE</button>
+        <output id="offline-state">Service worker: checking…</output>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="footer">
+    <div class="footer-left"><span class="lamp green"></span> ENGINE <b id="engine-state">READY</b> <span class="lamp green"></span> CATALOG <b id="catalog-state">LOADING</b> <span class="lamp" id="script-lamp"></span> SCRIPT <b id="script-state">IDLE</b> <span class="lamp" id="net-lamp"></span> NETWORK <b>NOT REQUIRED</b></div>
+    <div class="footer-right"><span id="selection-status" data-tip="Current observing target" data-what="Selected target" data-astro="The current object for inspection, logs and target-specific rise/set calculations." data-cmd="target Vega">NO TARGET</span><span id="help-status" data-tip="Keyboard shortcuts" data-what="Keyboard shortcut hints" data-astro="Shortcuts are inactive while focus is in an editable control." data-cmd="panel help">? INSPECT · / CONSOLE · ESC STOP</span></div>
+  </footer>
+
+  <div id="tooltip" role="tooltip" hidden></div>
+  <dialog id="tutorial-dialog">
+    <h2>WELCOME TO SKY / LAB</h2>
+    <p>A night-sky instrument and a guided astronomy lab. Start by choosing a site and time; the chart responds as you explore.</p>
+    <ol><li><b>Place &amp; time:</b> select a city, then set the sky to a date or press LIVE.</li><li><b>Look around:</b> set azimuth, altitude and field of view, or tap a plotted object.</li><li><b>Learn:</b> choose a lesson for a short explanation, a sky task and a self-check.</li><li><b>Command:</b> press <kbd>/</kbd>, type <code>help</code>, and press Enter. Press Esc to stop scripts.</li></ol>
+    <div class="dialog-actions"><button class="control-button" data-command="tutorial skip" data-control data-what="Skip interface tour" data-astro="Close the first-run tour. It can be replayed from Learn." data-cmd="tutorial skip" title="Skip tutorial. Shift-hover: astronomy. Alt-hover: command.">SKIP</button><button class="control-button" data-command="tutorial finish" data-control data-what="Start using the instrument" data-astro="Complete the first-run interface tour and save that it has been seen." data-cmd="tutorial finish" title="Finish tutorial. Shift-hover: astronomy. Alt-hover: command.">ENTER SKY</button></div>
+  </dialog>
+  <script type="module" src="app.js?v=1.0.1"></script>
+</body>
+</html>
