@@ -4,13 +4,14 @@
 
 The app is a static HTML/CSS/ES-module site with relative, locally bundled assets. No build step, backend, runtime API key or third-party runtime data request is required. GitHub Pages deployment instructions are in [README.md](README.md).
 
-The browser test page passed all 20 checks in this workspace:
+The browser test page passed all 22 checks in this workspace:
 
 - Sun, Moon and Mars coordinates compared with cited JPL Horizons fixtures; full-Moon time compared with USNO.
 - Sun and Moon rise/set plus civil, nautical and astronomical dawn/dusk compared with cited USNO fixtures. Observed differences were 0–1 minute for event times; the Moon coordinate fixture differs by 0.262° RA and 0.429° Dec, within its documented tolerance.
 - All 103 audited controls had identity, astronomy and command tooltip text; all 62 buttons had command mappings.
 - The Astronomy Engine and bundled catalogs loaded (8,921 stars and 110 Messier rows).
 - The layout audit found no page overflow or major overlap at 1280×720, 1920×1080, and 390×844.
+- Synthetic pointer coverage and a trusted browser mouse drag both changed the sky pointing direction; the latter used a stepped drag. Hovering a sky control also displayed its tooltip.
 - A browser smoke check exercised target selection, a parsed arithmetic variable, panel switching and the ecliptic layer command.
 
 Run the repeatable fixture and interface checks by serving the repository over HTTP and opening `tests.html`. The fixture sources and comparison tolerances are linked there.

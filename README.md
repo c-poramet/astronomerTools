@@ -26,7 +26,7 @@ The site uses relative asset URLs and can be published from a repository subpath
 
 - Choose a city or enter latitude, longitude and a fixed UTC offset. **DEVICE** optionally uses the browser's geolocation permission; the coordinates remain in local browser storage.
 - The displayed sky follows the live clock until a time is edited or simulated. Use the rate selector, time controls or console.
-- Tap/click stars and Solar System symbols to inspect; drag on empty sky to change direction. The chart and app controls have hover, Shift-hover and Alt-hover descriptions. `?` toggles inspect mode.
+- Drag the sky to pan; tap/click stars and Solar System symbols to inspect them. The chart and app controls have hover, Shift-hover and Alt-hover descriptions. `?` toggles inspect mode.
 - The right-side tabs switch between bodies, observing, lessons, charts, commands and help. On narrow screens the same tabs also expose the time/place and layer panels.
 - Use `/` to focus the command line. `help` lists the command language. Scripts support `let`, arithmetic, `repeat`, integer `for` ranges, `wait`, macros, time/location animations and `Esc` cancellation. Commands never use `eval`.
 - Observation notes, targets, macros, lesson progress and layout are saved in local storage. Export/import scripts as JSON and logs as CSV.

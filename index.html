@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#191d20">
   <meta name="description" content="A self-contained night-sky observing instrument and astronomy learning lab.">
   <title>Night Sky Instrument</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.1">
+  <link rel="stylesheet" href="styles.css?v=1.0.5">
   <script defer src="vendor/astronomy.browser.min.js"></script>
 </head>
 <body>
   <header id="statusbar" aria-label="Observing status">
-    <div class="brand"><span class="lamp green" aria-label="Local calculations">●</span> SKY / LAB <span class="version">v1.0.1</span></div>
+    <div class="brand"><span class="lamp green" aria-label="Local calculations">●</span> SKY / LAB <span class="version">v1.0.5</span></div>
     <div class="status-readings">
       <span data-tip="UTC" data-what="Universal Time Coordinated" data-astro="The civil time standard used as the reference for astronomical dates." data-cmd="time live"><b>UTC</b> <output id="utc">--:--:--</output></span>
       <span data-tip="Local time" data-what="Observer local time" data-astro="Local clock time at this observing location." data-cmd="time now"><b>LOCAL</b> <output id="local-time">--:--</output></span>
@@ -83,8 +83,8 @@
       <div class="sky-head">
         <span class="sky-title">SKY / LOCAL HORIZON <span id="sky-site">BANGKOK</span></span>
         <div class="sky-controls">
-          <label>AZ <input id="view-az" data-control data-what="View azimuth" data-astro="Compass bearing of the sky-center direction, clockwise from north." data-cmd="view az {value}" type="number" min="0" max="359" value="180" title="View direction azimuth. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
-          <label>ALT <input id="view-alt" data-control data-what="View altitude" data-astro="Angular elevation of the sky-center direction above the horizon." data-cmd="view alt {value}" type="number" min="-10" max="90" value="45" title="View direction altitude. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
+          <label>AZ <input id="view-az" data-control data-what="View azimuth" data-astro="Compass bearing of the sky-center direction, clockwise from north." data-cmd="view az {value}" type="number" min="0" max="359" step="0.1" value="180" title="View direction azimuth. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
+          <label>ALT <input id="view-alt" data-control data-what="View altitude" data-astro="Angular elevation of the sky-center direction above the horizon." data-cmd="view alt {value}" type="number" min="-10" max="90" step="0.1" value="45" title="View direction altitude. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
           <label>FOV <input id="fov" data-control data-what="Field of view" data-astro="Angular width of the current sky view." data-cmd="view fov {value}" type="number" min="5" max="180" value="100" title="Field of view in degrees. Shift-hover: astronomy. Alt-hover: command."><span>°</span></label>
           <button class="control-button" data-control data-what="Binocular field circle" data-astro="Overlay a 7° reference circle for typical hand-held binoculars." data-cmd="circle binocular" data-command="circle binocular" title="Toggle binocular field circle. Shift-hover: astronomy. Alt-hover: command.">BINOC</button>
           <button class="control-button" data-control data-what="Eyepiece field circle" data-astro="Overlay a 1° reference circle for a telescope eyepiece." data-cmd="circle eyepiece" data-command="circle eyepiece" title="Toggle eyepiece field circle. Shift-hover: astronomy. Alt-hover: command.">EYE</button>
@@ -93,7 +93,7 @@
         </div>
       </div>
       <div class="canvas-wrap">
-        <canvas id="sky" data-control data-what="Interactive local sky chart" data-astro="Stars are J2000 positions precessed to date; Solar System bodies and horizon coordinates are computed locally." data-cmd="view az 180" aria-label="Sky chart; tap or click an object to inspect it"></canvas>
+        <canvas id="sky" data-control data-what="Interactive local sky chart" data-astro="Drag to pan the view. Stars are J2000 positions precessed to date; Solar System bodies and horizon coordinates are computed locally." data-cmd="view az 180" aria-label="Sky chart; drag to pan, tap or click an object to inspect it"></canvas>
         <div id="canvas-tooltip" role="status" hidden></div>
         <div id="split-wrap" hidden>
           <div class="split-sky"><canvas id="sky-b" aria-label="Comparison sky"></canvas><div class="split-caption">COMPARISON SKY B</div></div>
@@ -223,7 +223,7 @@
 
       <section class="tool-panel" id="panel-help" data-tool-panel="help" hidden>
         <h2>HELP / FIELD GUIDE</h2>
-        <p>Hover: identify. <kbd>Shift</kbd>+hover: astronomy. <kbd>Alt</kbd>+hover: command. <kbd>?</kbd> toggles inspect mode. On touch, tap an object; hold the inspect switch to cycle details.</p>
+        <p>Hover: identify. <kbd>Shift</kbd>+hover: astronomy. <kbd>Alt</kbd>+hover: command. <kbd>?</kbd> toggles inspect mode. Drag the sky to pan; tap an object to inspect it. Hold the inspect switch to cycle details.</p>
         <div class="shortcut-grid"><kbd>/</kbd><span>Focus command line</span><kbd>?</kbd><span>Inspect mode</span><kbd>1–6</kbd><span>Open tool panel</span><kbd>Space</kbd><span>Pause / resume time</span><kbd>← →</kbd><span>Step one hour</span><kbd>Esc</kbd><span>Stop script / leave input</span></div>
         <p><b>Built for offline use:</b> the sky catalog, astronomy engine and interface are stored with this site. No API credentials, server or remote assets are used.</p>
         <p><b>Not included:</b> satellites and weather need live external data and are intentionally absent. Light pollution is a visual approximation; the Milky Way band is schematic.</p>
@@ -246,6 +246,6 @@
     <ol><li><b>Place &amp; time:</b> select a city, then set the sky to a date or press LIVE.</li><li><b>Look around:</b> set azimuth, altitude and field of view, or tap a plotted object.</li><li><b>Learn:</b> choose a lesson for a short explanation, a sky task and a self-check.</li><li><b>Command:</b> press <kbd>/</kbd>, type <code>help</code>, and press Enter. Press Esc to stop scripts.</li></ol>
     <div class="dialog-actions"><button class="control-button" data-command="tutorial skip" data-control data-what="Skip interface tour" data-astro="Close the first-run tour. It can be replayed from Learn." data-cmd="tutorial skip" title="Skip tutorial. Shift-hover: astronomy. Alt-hover: command.">SKIP</button><button class="control-button" data-command="tutorial finish" data-control data-what="Start using the instrument" data-astro="Complete the first-run interface tour and save that it has been seen." data-cmd="tutorial finish" title="Finish tutorial. Shift-hover: astronomy. Alt-hover: command.">ENTER SKY</button></div>
   </dialog>
-  <script type="module" src="app.js?v=1.0.1"></script>
+  <script type="module" src="app.js?v=1.0.5"></script>
 </body>
 </html>

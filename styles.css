@@ -81,7 +81,9 @@ input[type=checkbox] { margin: 0; accent-color: var(--green); }
 .sky-controls input { height: 23px; width: 48px; border: 1px solid var(--line); background: #171b1e; padding: 2px; }
 .sky-controls #fov { width: 43px; }
 .canvas-wrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-#sky { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+#sky { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#sky:active { cursor: grabbing; }
+#sky.is-dragging { will-change: transform; }
 .sky-foot { min-height: 28px; border: 0; border-top: 1px solid var(--line); font-size: 12px; }
 .swatch { display: inline-block; vertical-align: middle; width: 7px; height: 7px; margin: 0 2px 0 5px; border: 1px solid currentColor; border-radius: 50%; }
 .swatch.white { color: var(--white); background: var(--white); }

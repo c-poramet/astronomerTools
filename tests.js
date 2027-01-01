@@ -102,6 +102,20 @@ async function run() {
       check(layout.within && layout.noMajorOverlap && layout.noDocumentScroll,
         `No page overflow or major panel overlap at ${size.w}×${size.h}`);
     }
+
+    const canvas = doc.querySelector("#sky");
+    const startAz = app.state.az, startAlt = app.state.alt;
+    const rect = canvas.getBoundingClientRect();
+    const pointer = (type, x, y) => canvas.dispatchEvent(new win.PointerEvent(type, {
+      bubbles: true, pointerId: 7, button: 0, clientX: rect.left + x, clientY: rect.top + y
+    }));
+    pointer("pointerdown", rect.width / 2, rect.height / 2);
+    pointer("pointermove", rect.width / 2 + 24, rect.height / 2 + 12);
+    pointer("pointerup", rect.width / 2 + 24, rect.height / 2 + 12);
+    check(app.state.az !== startAz || app.state.alt !== startAlt, "Dragging the sky updates its pointing direction");
+    const tooltip = doc.querySelector("#tooltip"), control = doc.querySelector("#view-az");
+    control.dispatchEvent(new win.PointerEvent("pointerover", { bubbles: true, clientX: 20, clientY: 20 }));
+    check(!tooltip.hidden && tooltip.textContent.startsWith("View azimuth"), "Hovering a sky control displays its tooltip");
   } catch (error) {
     failures++; assert(false, `Test setup error: ${error.message}`);
   }

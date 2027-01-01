@@ -829,14 +829,21 @@ function starByName(name) {
   return state.stars.find(s => s.name.toLowerCase() === name.toLowerCase() || s.designation.toLowerCase() === name.toLowerCase());
 }
 function drawSky() {
+  if (skyDrag?.moved) return;
   const canvas = $("#sky"); if (!canvas) return;
   const rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) return;
-  const dpr = devicePixelRatio || 1; canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(rect.width * dpr), pixelHeight = Math.round(rect.height * dpr);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+  canvas.style.transform = "";
+  canvas.classList.remove("is-dragging");
   const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawSkyCanvas(ctx, rect.width, rect.height, state.time, state.place, state.az, state.alt, false);
   if (state.split) drawSplit();
 }
 function drawSkyCanvas(ctx, width, height, date, place, centerAz, centerAlt, secondary, fieldOfView = state.fov) {
+  if (!secondary) pickPoints = [];
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#071019"; ctx.fillRect(0, 0, width, height);
   const fov = clamp(fieldOfView, 5, 180), vFov = fov * height / width;
@@ -969,11 +976,40 @@ function drawSkyCanvas(ctx, width, height, date, place, centerAz, centerAlt, sec
   ctx.strokeStyle = "rgba(240,243,244,.18)"; ctx.beginPath(); ctx.moveTo(width / 2 - 7, height / 2); ctx.lineTo(width / 2 + 7, height / 2); ctx.moveTo(width / 2, height / 2 - 7); ctx.lineTo(width / 2, height / 2 + 7); ctx.stroke();
 }
 let pickPoints = [];
+let skyDrag = null;
+let skyClickSuppressed = false;
+let skyDragFrame = 0;
+function updateSkyDrag(event) {
+  if (!skyDrag || skyDrag.pointerId !== event.pointerId) return;
+  const dx = event.clientX - skyDrag.x, dy = event.clientY - skyDrag.y;
+  if (!skyDrag.moved && Math.hypot(dx, dy) <= 3) return;
+  skyDrag.moved = true;
+  skyDrag.dx = dx;
+  skyDrag.dy = dy;
+  skyClickSuppressed = true;
+  state.az = wrap(skyDrag.az - dx * state.fov / skyDrag.width / Math.max(.15, Math.cos(rad(skyDrag.alt))));
+  state.alt = clamp(skyDrag.alt + dy * state.fov / skyDrag.width, -10, 90);
+  $("#view-az").value = state.az.toFixed(1);
+  $("#view-alt").value = state.alt.toFixed(1);
+  if (state.splitLinked) { state.splitAz = state.az; state.splitAlt = state.alt; }
+  $("#canvas-tooltip").hidden = true;
+  const canvas = $("#sky");
+  canvas.classList.add("is-dragging");
+  if (!skyDragFrame) {
+    skyDragFrame = requestAnimationFrame(() => {
+      skyDragFrame = 0;
+      if (skyDrag?.moved) canvas.style.transform = `translate3d(${skyDrag.dx}px, ${skyDrag.dy}px, 0)`;
+    });
+  }
+}
 
 function drawSplit() {
   const canvas = $("#sky-b"); if (!canvas || canvas.closest("[hidden]")) return;
   const rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) return;
-  const dpr = devicePixelRatio || 1; canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(rect.width * dpr), pixelHeight = Math.round(rect.height * dpr);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
   const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const place = state.splitPlace || state.place, date = state.splitTime || state.time;
   drawSkyCanvas(ctx, rect.width, rect.height, date, place,
@@ -1206,8 +1242,9 @@ async function checkUpdate() {
 }
 
 function showTooltip(element, event) {
-  const tip = $("#tooltip"); if (!tip || !element.dataset.what) return;
-  let text = element.dataset.what;
+  const tip = $("#tooltip"), label = element.dataset.what || element.dataset.tip;
+  if (!tip || !label) return;
+  let text = label;
   if (event?.shiftKey) text += `\nASTRONOMY: ${element.dataset.astro || "No astronomy note available."}`;
   else if (event?.altKey) text += `\nCOMMAND: ${element.dataset.cmd || "No command available."}`;
   else text += "\nShift+hover: astronomy · Alt+hover: command";
@@ -1219,10 +1256,12 @@ function showTooltip(element, event) {
 function bindTooltips() {
   document.addEventListener("pointerover", event => {
     const el = event.target.closest("[data-control], [data-tip]");
-    if (el) showTooltip({ dataset: { ...el.dataset, what: el.dataset.what || el.dataset.tip } }, event);
+    if (el) showTooltip(el, event);
   });
   document.addEventListener("pointermove", event => {
-    if (event.target.closest("[data-control], [data-tip]") && !$("#tooltip").hidden) showTooltip({ dataset: { ...event.target.closest("[data-control], [data-tip]").dataset, what: event.target.closest("[data-control], [data-tip]").dataset.what || event.target.closest("[data-control], [data-tip]").dataset.tip } }, event);
+    const el = event.target.closest("[data-control], [data-tip]");
+    if (el?.id === "sky" && skyDrag?.moved) { $("#tooltip").hidden = true; return; }
+    if (el && !$("#tooltip").hidden) showTooltip(el, event);
   });
   document.addEventListener("pointerout", event => {
     if (event.target.closest("[data-control], [data-tip]")) $("#tooltip").hidden = true;
@@ -1333,9 +1372,65 @@ function bindControls() {
     } catch (error) { logConsole(`ERROR: import failed: ${error.message}`, "error"); }
     event.target.value = "";
   });
-  $("#sky").addEventListener("click", pickObject);
+  const sky = $("#sky");
+  sky.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    skyDrag = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      width: sky.getBoundingClientRect().width,
+      az: state.az,
+      alt: state.alt,
+      dx: 0,
+      dy: 0,
+      moved: false
+    };
+    skyClickSuppressed = false;
+    if (event.isTrusted && sky.setPointerCapture) sky.setPointerCapture(event.pointerId);
+  });
+  sky.addEventListener("pointerup", event => {
+    if (skyDrag?.pointerId !== event.pointerId) return;
+    updateSkyDrag(event);
+    skyClickSuppressed = skyDrag.moved;
+    skyDrag = null;
+    cancelAnimationFrame(skyDragFrame);
+    skyDragFrame = 0;
+    drawSky();
+    if (event.isTrusted && sky.hasPointerCapture?.(event.pointerId)) sky.releasePointerCapture(event.pointerId);
+  });
+  sky.addEventListener("pointercancel", event => {
+    if (skyDrag?.pointerId !== event.pointerId) return;
+    const moved = skyDrag.moved;
+    skyClickSuppressed = false;
+    skyDrag = null;
+    cancelAnimationFrame(skyDragFrame);
+    skyDragFrame = 0;
+    if (moved) drawSky();
+  });
+  sky.addEventListener("lostpointercapture", event => {
+    if (skyDrag?.pointerId !== event.pointerId) return;
+    const moved = skyDrag.moved;
+    skyClickSuppressed = false;
+    skyDrag = null;
+    cancelAnimationFrame(skyDragFrame);
+    skyDragFrame = 0;
+    if (moved) drawSky();
+  });
+  sky.addEventListener("click", event => {
+    if (skyClickSuppressed) {
+      skyClickSuppressed = false;
+      event.preventDefault();
+      return;
+    }
+    pickObject(event);
+  });
   $("#sky").addEventListener("pointermove", event => {
     const rect = $("#sky").getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+    if (skyDrag?.pointerId === event.pointerId) {
+      updateSkyDrag(event);
+      if (skyDrag.moved) return;
+    }
     let best = null, dist = Infinity;
     for (const point of pickPoints) { const d = Math.hypot(point.x - x, point.y - y); if (d < point.r && d < dist) { best = point.item; dist = d; } }
     if (best) showCanvasTooltip(`${best.name} · ${best.type} · ${best.pos.alt.toFixed(1)}° alt / ${best.pos.az.toFixed(1)}° az${event.shiftKey ? "\nJ2000 catalog coordinates are precessed to date." : event.altKey ? `\ntarget ${best.name}` : ""}`, x, y);
@@ -1462,7 +1557,7 @@ function initStorage() {
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) { $("#offline-state").textContent = "Service workers are unavailable in this browser."; return; }
   navigator.serviceWorker.register("sw.js").then(registration => {
-    $("#offline-state").textContent = `Offline cache ready · ${registration.active ? "active" : "installing"} · v1.0.1`;
+    $("#offline-state").textContent = `Offline cache ready · ${registration.active ? "active" : "installing"} · v1.0.5`;
     navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
   }).catch(error => {
     $("#offline-state").textContent = `Offline setup failed: ${error.message}`;
