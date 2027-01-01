@@ -53,14 +53,17 @@ async function waitForApp() {
 
 async function run() {
   let failures = 0;
+  let phase = "loading application";
   const check = (condition, label) => { if (!assert(condition, label)) failures++; };
   try {
     const app = await waitForApp();
+    phase = "configuring fixture";
     const win = frame.contentWindow;
-    app.state.place = { name: "New York", ...references.observer };
-    app.state.cityKey = "newyork"; app.state.time = references.date; app.state.live = false; app.state.selected = "Sun";
     const appDate = new win.Date(references.date.getTime());
+    app.state.place = { name: "New York", ...references.observer };
+    app.state.cityKey = "newyork"; app.state.time = appDate; app.state.live = false; app.state.selected = "Sun";
     const obs = new win.Astronomy.Observer(0, 0, 0);
+    phase = "comparing ephemeris";
     for (const reference of references.bodies) {
       const result = win.Astronomy.Equator(reference.id, appDate, obs, false, false);
       const raError = degDifference(result.ra * 15, reference.ra);
@@ -74,6 +77,7 @@ async function run() {
     check(fullMoon && Math.abs(fullMoon.date - fullMoonUtc) < 10 * 60000,
       "Full Moon time vs USNO 2024-06-21 21:08 EDT (≤10 min)");
 
+    phase = "checking rise, set and twilight";
     const localDate = new win.Date("2024-06-21T16:00:00Z");
     const events = app.dailyEvents(localDate);
     for (const [key, reference] of Object.entries(references.events)) {
@@ -87,6 +91,7 @@ async function run() {
       check(delta <= reference.tolerance, `${reference.label} vs USNO (Δ ${Number.isFinite(delta) ? delta : "no event"} min)`);
     }
 
+    phase = "auditing controls and catalogs";
     const doc = frame.contentDocument;
     const invalidControl = [...doc.querySelectorAll("[data-control]")].find(el => !el.dataset.what || !el.dataset.astro || !el.dataset.cmd);
     const missingButton = [...doc.querySelectorAll("button")].find(el => !el.dataset.command);
@@ -94,7 +99,10 @@ async function run() {
     check(!missingButton, `All ${doc.querySelectorAll("button").length} buttons map to a command`);
     check(doc.querySelector("#engine-state").textContent === "READY" && app.state.stars.length > 8000 && app.state.messier.length === 110,
       `Bundled ephemeris and catalogs loaded (${app.state.stars.length} stars; ${app.state.messier.length} Messier rows)`);
+    check(app.constellationFigureLines(app.state.time, app.state.place).length >= 40,
+      "Constellation layer resolves and draws the bundled star-figure segments");
 
+    phase = "testing responsive layout";
     for (const size of [{ w: 1280, h: 720 }, { w: 1920, h: 1080 }, { w: 390, h: 844 }]) {
       frame.style.width = `${size.w}px`; frame.style.height = `${size.h}px`;
       await new Promise(resolve => setTimeout(resolve, 150));
@@ -103,6 +111,7 @@ async function run() {
         `No page overflow or major panel overlap at ${size.w}×${size.h}`);
     }
 
+    phase = "testing sky drag";
     const canvas = doc.querySelector("#sky");
     const startAz = app.state.az, startAlt = app.state.alt;
     const rect = canvas.getBoundingClientRect();
@@ -117,7 +126,7 @@ async function run() {
     control.dispatchEvent(new win.PointerEvent("pointerover", { bubbles: true, clientX: 20, clientY: 20 }));
     check(!tooltip.hidden && tooltip.textContent.startsWith("View azimuth"), "Hovering a sky control displays its tooltip");
   } catch (error) {
-    failures++; assert(false, `Test setup error: ${error.message}`);
+    failures++; assert(false, `Test setup error during ${phase}: ${error?.message || String(error)}`);
   }
   summary.textContent = failures ? `${failures} test(s) failed.` : "All source-backed astronomy and interface checks passed.";
   summary.className = failures ? "fail" : "pass";

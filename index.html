@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#191d20">
   <meta name="description" content="A self-contained night-sky observing instrument and astronomy learning lab.">
   <title>Night Sky Instrument</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.5">
+  <link rel="stylesheet" href="styles.css?v=1.0.6">
   <script defer src="vendor/astronomy.browser.min.js"></script>
 </head>
 <body>
   <header id="statusbar" aria-label="Observing status">
-    <div class="brand"><span class="lamp green" aria-label="Local calculations">●</span> SKY / LAB <span class="version">v1.0.5</span></div>
+    <div class="brand"><span class="lamp green" aria-label="Local calculations">●</span> SKY / LAB <span class="version">v1.0.6</span></div>
     <div class="status-readings">
       <span data-tip="UTC" data-what="Universal Time Coordinated" data-astro="The civil time standard used as the reference for astronomical dates." data-cmd="time live"><b>UTC</b> <output id="utc">--:--:--</output></span>
       <span data-tip="Local time" data-what="Observer local time" data-astro="Local clock time at this observing location." data-cmd="time now"><b>LOCAL</b> <output id="local-time">--:--</output></span>
@@ -246,6 +246,6 @@
     <ol><li><b>Place &amp; time:</b> select a city, then set the sky to a date or press LIVE.</li><li><b>Look around:</b> set azimuth, altitude and field of view, or tap a plotted object.</li><li><b>Learn:</b> choose a lesson for a short explanation, a sky task and a self-check.</li><li><b>Command:</b> press <kbd>/</kbd>, type <code>help</code>, and press Enter. Press Esc to stop scripts.</li></ol>
     <div class="dialog-actions"><button class="control-button" data-command="tutorial skip" data-control data-what="Skip interface tour" data-astro="Close the first-run tour. It can be replayed from Learn." data-cmd="tutorial skip" title="Skip tutorial. Shift-hover: astronomy. Alt-hover: command.">SKIP</button><button class="control-button" data-command="tutorial finish" data-control data-what="Start using the instrument" data-astro="Complete the first-run interface tour and save that it has been seen." data-cmd="tutorial finish" title="Finish tutorial. Shift-hover: astronomy. Alt-hover: command.">ENTER SKY</button></div>
   </dialog>
-  <script type="module" src="app.js?v=1.0.5"></script>
+  <script type="module" src="app.js?v=1.0.6"></script>
 </body>
 </html>

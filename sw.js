@@ -1,9 +1,9 @@
-const CACHE = "sky-lab-v1.0.5";
+const CACHE = "sky-lab-v1.0.6";
 const FILES = [
   "./",
   "./index.html",
-  "./styles.css?v=1.0.5",
-  "./app.js?v=1.0.5",
+  "./styles.css?v=1.0.6",
+  "./app.js?v=1.0.6",
   "./vendor/astronomy.browser.min.js",
   "./vendor/ASTRONOMY-LICENSE.txt",
   "./data/stars.csv",
@@ -12,7 +12,7 @@ const FILES = [
   "./data/licenses/OPENNGC-CC-BY-SA-4.0.txt",
   "./data/licenses/HYG-CC-BY-SA-4.0.txt",
   "./tests.html",
-  "./tests.js?v=1.0.5"
+  "./tests.js?v=1.0.6"
 ];
 
 self.addEventListener("install", event => {

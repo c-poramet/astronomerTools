@@ -825,8 +825,54 @@ const CONSTELLATION_CHAINS = {
   Gem: ["Castor", "Pollux", "Alhena", "Wasat", "Mebsuta", "Castor"],
   CrB: ["Alphecca", "Nusakan", "Gamma CrB", "Delta CrB", "Epsilon CrB"]
 };
+const GREEK_ABBREVIATIONS = {
+  alpha: "alp", beta: "bet", gamma: "gam", delta: "del", epsilon: "eps",
+  zeta: "zet", eta: "eta", theta: "the", iota: "iot", kappa: "kap",
+  lambda: "lam", mu: "mu", nu: "nu", xi: "xi", omicron: "omi", pi: "pi",
+  rho: "rho", sigma: "sig", tau: "tau", upsilon: "ups", phi: "phi",
+  chi: "chi", psi: "psi", omega: "ome"
+};
+let starLookup = null;
+function bayerKey(value) {
+  const match = String(value).trim().match(/^(?:\d+\s*)?([a-z]+)\s*\d*\s*([a-z]{3})$/i);
+  if (!match) return "";
+  const greek = match[1].toLowerCase();
+  return `${GREEK_ABBREVIATIONS[greek] || greek}:${match[2].toLowerCase()}`;
+}
 function starByName(name) {
-  return state.stars.find(s => s.name.toLowerCase() === name.toLowerCase() || s.designation.toLowerCase() === name.toLowerCase());
+  if (!starLookup) {
+    starLookup = new Map();
+    const add = (key, star) => {
+      if (!key) return;
+      const current = starLookup.get(key);
+      if (!current || Number(star.magnitude) < Number(current.magnitude)) starLookup.set(key, star);
+    };
+    for (const star of state.stars) {
+      add(String(star.name).trim().toLowerCase(), star);
+      add(String(star.designation).trim().toLowerCase(), star);
+      add(bayerKey(star.designation), star);
+    }
+  }
+  const query = String(name).trim().toLowerCase();
+  return starLookup.get(query) || starLookup.get(bayerKey(query)) || null;
+}
+function constellationFigureLines(date = state.time, place = state.place) {
+  const coordinates = new Map();
+  const pointFor = name => {
+    if (!coordinates.has(name)) {
+      const star = starByName(name);
+      coordinates.set(name, star ? fixedCoordinates(star, date, place) : null);
+    }
+    return coordinates.get(name);
+  };
+  const lines = [];
+  for (const chain of Object.values(CONSTELLATION_CHAINS)) {
+    for (let i = 1; i < chain.length; i++) {
+      const from = pointFor(chain[i - 1]), to = pointFor(chain[i]);
+      if (from && to) lines.push([from, to]);
+    }
+  }
+  return lines;
 }
 function drawSky() {
   if (skyDrag?.moved) return;
@@ -913,17 +959,13 @@ function drawSkyCanvas(ctx, width, height, date, place, centerAz, centerAlt, sec
       visibleStars.push({ star, pos, xy, mag });
     }
   }
-  if (state.layers.constellations && visibleStars.length) {
-    ctx.strokeStyle = "rgba(240,243,244,.24)"; ctx.lineWidth = 1;
-    for (const chain of Object.values(CONSTELLATION_CHAINS)) {
-      ctx.beginPath(); let start = true;
-      for (const name of chain) {
-        const star = starByName(name); if (!star) continue;
-        const p = fixedCoordinates(star, date, place), xy = project(p.az, p.alt);
-        if (start) { ctx.moveTo(xy.x, xy.y); start = false; } else ctx.lineTo(xy.x, xy.y);
-      }
-      ctx.stroke();
+  if (state.layers.constellations) {
+    ctx.beginPath();
+    for (const [from, to] of constellationFigureLines(date, place)) {
+      const a = project(from.az, from.alt), b = project(to.az, to.alt);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
     }
+    ctx.strokeStyle = "rgba(240,243,244,.42)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.fillStyle = "#f0f3f4";
   for (const item of visibleStars) {
@@ -1557,7 +1599,7 @@ function initStorage() {
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) { $("#offline-state").textContent = "Service workers are unavailable in this browser."; return; }
   navigator.serviceWorker.register("sw.js").then(registration => {
-    $("#offline-state").textContent = `Offline cache ready · ${registration.active ? "active" : "installing"} · v1.0.5`;
+    $("#offline-state").textContent = `Offline cache ready · ${registration.active ? "active" : "installing"} · v1.0.6`;
     navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
   }).catch(error => {
     $("#offline-state").textContent = `Offline setup failed: ${error.message}`;
@@ -1615,5 +1657,5 @@ async function init() {
   }, 1000);
 }
 
-window.SkyLabTest = { state, bodyCoordinates, dailyEvents, fmtTime, dispatch, executeScript, updateAll, validateInterface, layoutReport, getCatalogObject };
+window.SkyLabTest = { state, bodyCoordinates, dailyEvents, fmtTime, dispatch, executeScript, updateAll, validateInterface, layoutReport, getCatalogObject, constellationFigureLines };
 init();
